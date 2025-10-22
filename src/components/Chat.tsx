@@ -2,7 +2,7 @@ import {
   type IWaveformRef,
   Waveform,
 } from '@simform_solutions/react-native-audio-waveform';
-import React, {useCallback, useEffect, useRef, useState} from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { firebase } from '@react-native-firebase/database';
 import {
   ActivityIndicator,
@@ -27,11 +27,12 @@ import {
 } from 'react-native-gifted-chat';
 import * as ImagePicker from 'react-native-image-picker';
 
-import {useAudioRecorder} from '../hooks/useAudioRecorder';
-import {File, useUploadAttachments} from '../hooks/useUploadAttachments';
+import { useChatPresence } from '../hooks/useChatPresence';
+import { useAudioRecorder } from '../hooks/useAudioRecorder';
+import { File, useUploadAttachments } from '../hooks/useUploadAttachments';
 import downloadFile from '../utils/downloadFile';
-import {AudioAccessoryItem} from './AudioAccessoryItem';
-import {AudioMessageItem} from './AudioMessageItem';
+import { AudioAccessoryItem } from './AudioAccessoryItem';
+import { AudioMessageItem } from './AudioMessageItem';
 
 // Extend the IMessage interface with our custom properties
 interface IMessage extends GiftedChatIMessage {
@@ -188,7 +189,7 @@ export const Chat: React.FC<ChatProps> = ({
 
   if (__DEV__) {
     // eslint-disable-next-line no-console
-    console.log({_attachmentPreview});
+    console.log({ _attachmentPreview });
   }
   // Audio recording state
   const {
@@ -201,6 +202,11 @@ export const Chat: React.FC<ChatProps> = ({
 
   // Audio state
   const [isPlayingAudio, _setIsPlayingAudio] = useState(false);
+  // Presence tracking
+  const { isActive: isUserActive, otherUsersPresence, setPresence } = useChatPresence({
+    chatId,
+    userId,
+  });
   const [isRecording, setIsRecording] = useState(false);
 
   // Effect to extract other user information from messages
@@ -208,9 +214,13 @@ export const Chat: React.FC<ChatProps> = ({
     if (messages.length > 0 && !otherUserName && !otherUserAvatar) {
       // Find the first message from a user that's not the current user
       const otherUserMessage = messages.find(message => message.user._id !== userId);
-      
+
       if (otherUserMessage) {
         setDynamicOtherUserName(otherUserMessage.user.name || '');
+        // Set presence to active when chat component mounts (user is viewing chat)
+        useEffect(() => {
+          setPresence(true);
+        }, [setPresence]);
         setDynamicOtherUserAvatar(otherUserMessage.user.avatar || '');
       }
     }
@@ -298,7 +308,7 @@ export const Chat: React.FC<ChatProps> = ({
      * 2. Displaying real-time updates to users
      * 3. Building collaborative features
      */
-    
+
 
     /**
      * USING onChildAdded EVENT:
@@ -350,7 +360,7 @@ export const Chat: React.FC<ChatProps> = ({
     return () => {
       //databaseRef(`/chats/${chatId}`).off('value', onValueChange);
       setMessages([])
-       databaseRef(`/chats/${chatId}`).off('child_added', onChildAdded);
+      databaseRef(`/chats/${chatId}`).off('child_added', onChildAdded);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
@@ -368,7 +378,7 @@ export const Chat: React.FC<ChatProps> = ({
 
     if (__DEV__) {
       // eslint-disable-next-line no-console
-      console.log({attachment});
+      console.log({ attachment });
     }
     try {
       // Check if it's an audio attachment
@@ -412,7 +422,7 @@ export const Chat: React.FC<ChatProps> = ({
           },
           audio: attachment.uri, // Set audio URL
           isAudioMessage: true, // Flag to identify audio attachments
-          read: false, 
+          read: false,
         };
       } else {
         // For image messages
@@ -452,7 +462,7 @@ export const Chat: React.FC<ChatProps> = ({
       );
 
       // Clear the attachment and preview immediately after sending
-      const attachmentCopy = {...attachment};
+      const attachmentCopy = { ...attachment };
       setAttachment(null);
       setAttachmentPreview(null);
 
@@ -556,7 +566,7 @@ export const Chat: React.FC<ChatProps> = ({
         {displayOtherUserAvatar && (
           <View style={styles.headerProfile}>
             <Image
-              source={{uri: displayOtherUserAvatar}}
+              source={{ uri: displayOtherUserAvatar }}
               style={styles.headerAvatar}
             />
             <Text style={styles.headerName}>{displayOtherUserName}</Text>
@@ -571,7 +581,7 @@ export const Chat: React.FC<ChatProps> = ({
   };
 
   // Cache for downloaded audio files
-  const [audioCache, setAudioCache] = useState<{[key: string]: string}>({});
+  const [audioCache, setAudioCache] = useState<{ [key: string]: string }>({});
 
   // Map to track which messages need audio download
   const [pendingAudioDownloads, setPendingAudioDownloads] = useState<{
@@ -629,7 +639,7 @@ export const Chat: React.FC<ChatProps> = ({
         const exists = await RNFS.exists(path);
         if (exists) {
           // Update cache and return path without file:// prefix
-          setAudioCache(prev => ({...prev, [messageId]: path}));
+          setAudioCache(prev => ({ ...prev, [messageId]: path }));
           if (__DEV__) {
             // eslint-disable-next-line no-console
             console.log(`File already exists: ${path}`);
@@ -678,7 +688,7 @@ export const Chat: React.FC<ChatProps> = ({
           }
 
           // Update cache without file:// prefix
-          setAudioCache(prev => ({...prev, [messageId]: path}));
+          setAudioCache(prev => ({ ...prev, [messageId]: path }));
 
           // Try to read a small part of the file to verify it's accessible
           try {
@@ -738,7 +748,7 @@ export const Chat: React.FC<ChatProps> = ({
               }
 
               // Update cache without file:// prefix
-              setAudioCache(prev => ({...prev, [messageId]: path}));
+              setAudioCache(prev => ({ ...prev, [messageId]: path }));
               return path;
             } catch (originalUrlError) {
               if (__DEV__) {
@@ -778,7 +788,7 @@ export const Chat: React.FC<ChatProps> = ({
         .then(_cachedPath => {
           // Remove from pending downloads once processed
           setPendingAudioDownloads(prev => {
-            const newPending = {...prev};
+            const newPending = { ...prev };
             delete newPending[messageId];
             return newPending;
           });
@@ -786,7 +796,7 @@ export const Chat: React.FC<ChatProps> = ({
         .catch(() => {
           // Remove from pending even if failed
           setPendingAudioDownloads(prev => {
-            const newPending = {...prev};
+            const newPending = { ...prev };
             delete newPending[messageId];
             return newPending;
           });
@@ -796,7 +806,7 @@ export const Chat: React.FC<ChatProps> = ({
 
   if (__DEV__) {
     // eslint-disable-next-line no-console
-    console.log({audioCache});
+    console.log({ audioCache });
   }
   // Function to check if a path is a URL or local file
   const isRemoteUrl = useCallback((path: string) => {
@@ -809,10 +819,10 @@ export const Chat: React.FC<ChatProps> = ({
     );
   }, []);
 
- 
+
   // Custom message component for system messages
   const renderCustomMessage = (props: any) => {
-    const {currentMessage} = props;
+    const { currentMessage } = props;
 
     if (currentMessage?.system) {
       return (
@@ -855,7 +865,7 @@ export const Chat: React.FC<ChatProps> = ({
         ]}>
         {!isCurrentUser && (
           <Image
-            source={{uri: currentMessage.user.avatar}}
+            source={{ uri: currentMessage.user.avatar }}
             style={styles.messageAvatar}
           />
         )}
@@ -864,7 +874,7 @@ export const Chat: React.FC<ChatProps> = ({
           {/* Show image if present and not an audio message */}
           {currentMessage.image && (
             <Image
-              source={{uri: currentMessage.image}}
+              source={{ uri: currentMessage.image }}
               style={styles.messageImage}
               resizeMode="cover"
             />
@@ -885,7 +895,7 @@ export const Chat: React.FC<ChatProps> = ({
 
           <View style={styles.timeContainer}>
             <Text
-              style={[styles.timeText, !isCurrentUser && {color: '#6B7280'}]}>
+              style={[styles.timeText, !isCurrentUser && { color: '#6B7280' }]}>
               {new Date(currentMessage.createdAt).toLocaleTimeString('en-US', {
                 hour: 'numeric',
                 minute: '2-digit',
@@ -901,7 +911,7 @@ export const Chat: React.FC<ChatProps> = ({
                   {
                     tintColor: currentMessage.read
                       && '#2D65E4'
-                      
+
                   },
                 ]}
               />
@@ -948,7 +958,7 @@ export const Chat: React.FC<ChatProps> = ({
                   // Log file path in development only
                   if (__DEV__) {
                     // eslint-disable-next-line no-console
-                    console.log({filePath});
+                    console.log({ filePath });
                   }
                   // Create a File object from the recording
                   // Get the actual file extension from the path
@@ -1009,7 +1019,7 @@ export const Chat: React.FC<ChatProps> = ({
     const handleSend = () => {
       if (props.text && props.text.trim().length > 0) {
         // If there's text, use the default send handler
-        props.onSend({text: props.text.trim()}, true);
+        props.onSend({ text: props.text.trim() }, true);
       } else if (attachment) {
         // If there's no text but there's an attachment, send the attachment
         sendAttachment();
@@ -1149,7 +1159,7 @@ export const Chat: React.FC<ChatProps> = ({
       return (
         <View style={styles.attachmentPreviewContainer}>
           <Image
-            source={{uri: attachment?.uri}}
+            source={{ uri: attachment?.uri }}
             style={styles.attachmentPreview}
           />
           <TouchableOpacity
@@ -1172,7 +1182,7 @@ export const Chat: React.FC<ChatProps> = ({
     if (response.errorCode) {
       // Implement proper error handling with Alert
       Alert.alert('Error', response.errorMessage || 'Failed to select image', [
-        {text: 'OK'},
+        { text: 'OK' },
       ]);
     } else if (response.assets && response.assets[0].uri) {
       // Create a File object from the image picker response
@@ -1186,14 +1196,14 @@ export const Chat: React.FC<ChatProps> = ({
 
   const handleGalleryLaunch = () => {
     ImagePicker.launchImageLibrary(
-      {mediaType: 'photo', includeBase64: true},
+      { mediaType: 'photo', includeBase64: true },
       handleImagePickerResponse,
     );
   };
 
   const handleCameraLaunch = () => {
     ImagePicker.launchCamera(
-      {mediaType: 'photo', includeBase64: true},
+      { mediaType: 'photo', includeBase64: true },
       handleImagePickerResponse,
     );
   };
@@ -1239,14 +1249,14 @@ export const Chat: React.FC<ChatProps> = ({
   >(new Set());
 
   const renderMessageImage = (props: any) => {
-    const {currentMessage} = props;
+    const { currentMessage } = props;
     const imageUrl = currentMessage.image;
 
     if (imageUrl) {
       // Default image rendering
       return (
         <View style={styles.imageContainer}>
-          <Image source={{uri: imageUrl}} style={styles.image} />
+          <Image source={{ uri: imageUrl }} style={styles.image} />
         </View>
       );
     }
@@ -1256,7 +1266,7 @@ export const Chat: React.FC<ChatProps> = ({
     if (isTyping) {
       return (
         <View style={styles.typingContainer}>
-          <Image source={{uri: otherUserAvatar}} style={styles.typingAvatar} />
+          <Image source={{ uri: otherUserAvatar }} style={styles.typingAvatar} />
           <View style={styles.typingIndicator}>
             <Text style={styles.typingText}>...</Text>
           </View>
@@ -1312,14 +1322,14 @@ export const Chat: React.FC<ChatProps> = ({
         renderMessage={renderCustomMessage}
         renderFooter={renderFooter}
         renderAvatar={props => {
-          const {currentMessage} = props;
+          const { currentMessage } = props;
           // Only show avatar for messages not from the current user
           if (currentMessage?.user._id === userId) {
             return null;
           }
           return (
             <Image
-              source={{uri: currentMessage?.user.avatar}}
+              source={{ uri: currentMessage?.user.avatar }}
               style={styles.messageAvatar}
             />
           );
@@ -1421,7 +1431,7 @@ const styles = StyleSheet.create({
     padding: 10,
     borderRadius: 10,
     shadowColor: '#000',
-    shadowOffset: {width: 0, height: 2},
+    shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 4,
     elevation: 2,
